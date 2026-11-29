@@ -19,5 +19,5 @@ Sesudah itu owner bisa menambah kasir dan reset password dari halaman Akun kasir
 Lalu jalankan `supabase/005_nama_struk.sql`.
 Itu menambah nama kasir dan menulis nama itu di setiap nota.
 
-Lalu jalankan `supabase/006_menu_per_lapak.sql`.
-Itu mengganti nama lapak dan memisahkan daftar menu VANJAVA65 dengan ARJUNA85.
+Lalu jalankan `supabase/007_owner_revise_order.sql`.
+Itu mengizinkan owner merevisi nama, catatan, dan membatalkan pesanan.

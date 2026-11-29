@@ -54,6 +54,10 @@ export default function RiwayatPage() {
   const [date, setDate] = useState(jakartaToday)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<Order | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editNote, setEditNote] = useState('')
+  const [saving, setSaving] = useState(false)
   const [receipt, setReceipt] = useState<StrukData | null>(null)
 
   const load = useCallback(async (selected: string) => {
@@ -139,6 +143,46 @@ export default function RiwayatPage() {
 
   const total = useMemo(() => orders.reduce((sum, o) => sum + o.total, 0), [orders])
 
+  function startEdit(order: Order) {
+    setEditing(order)
+    setEditName(order.customer_name || '')
+    setEditNote(order.note || '')
+  }
+
+  async function saveEdit() {
+    if (!editing) return
+    setSaving(true)
+    setError('')
+    const { error: updateError } = await supabase
+      .from('orders')
+      .update({
+        customer_name: editName.trim() || null,
+        note: editNote.trim() || null,
+      })
+      .eq('id', editing.id)
+    setSaving(false)
+    if (updateError) {
+      setError(updateError.message)
+      return
+    }
+    setEditing(null)
+    await load(date)
+  }
+
+  async function cancelOrder(order: Order) {
+    if (!confirm(`Batalkan pesanan ${order.customer_name || 'ini'}?`)) return
+    setError('')
+    const { error: updateError } = await supabase
+      .from('orders')
+      .update({ status: 'cancelled' })
+      .eq('id', order.id)
+    if (updateError) {
+      setError(updateError.message)
+      return
+    }
+    await load(date)
+  }
+
   function openReceipt(order: Order) {
     const when = order.ordered_at || order.created_at
     const brand = stallBrand(order.locations?.name || '')
@@ -213,6 +257,46 @@ export default function RiwayatPage() {
 
       <p className="mb-3 text-sm text-stone-600">{dateLabel}</p>
 
+      {editing ? (
+        <div className="mb-4 rounded-2xl border border-ink/5 bg-white/95 p-4">
+          <h2 className="mb-3 font-semibold">Revisi pesanan</h2>
+          <label className="mb-3 block text-sm">
+            Nama pelanggan
+            <input
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="mt-1 h-11 w-full"
+            />
+          </label>
+          <label className="mb-3 block text-sm">
+            Catatan
+            <textarea
+              value={editNote}
+              onChange={(e) => setEditNote(e.target.value)}
+              rows={2}
+              className="mt-1 w-full"
+            />
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={saveEdit}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {saving ? 'Menyimpan...' : 'Simpan'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              className="rounded-lg border px-4 py-2 text-sm"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {error ? <p className="mb-3 rounded-lg bg-white/90 px-3 py-2 text-sm text-sogan">{error}</p> : null}
 
       {loading ? (
@@ -234,13 +318,33 @@ export default function RiwayatPage() {
                     </p>
                     {order.kasir_name ? <p className="text-xs text-stone-600">Kasir: {order.kasir_name}</p> : null}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openReceipt(order)}
-                    className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium"
-                  >
-                    Struk
-                  </button>
+                  <div className="flex shrink-0 gap-1">
+                    {role === 'owner' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(order)}
+                          className="rounded-lg border px-2.5 py-1.5 text-xs font-medium text-primary"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => cancelOrder(order)}
+                          className="rounded-lg border px-2.5 py-1.5 text-xs font-medium text-sogan"
+                        >
+                          Batal
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => openReceipt(order)}
+                      className="rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+                    >
+                      Struk
+                    </button>
+                  </div>
                 </div>
                 <ul className="mt-2 space-y-0.5 text-xs">
                   {order.order_items.map((item, index) => (
