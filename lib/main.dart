@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -56,7 +57,7 @@ class AngkringanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Angkringan Van Java',
+    title: 'Angkringan Nusantara',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
@@ -111,6 +112,26 @@ class JawaPanel extends StatelessWidget {
   );
 }
 
+class AppBrandMark extends StatelessWidget {
+  const AppBrandMark({super.key, this.size = 96});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size, height: size,
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: _maroonDark,
+      borderRadius: BorderRadius.circular(size * .23),
+      border: Border.all(color: _gold, width: 2),
+      boxShadow: [BoxShadow(color: _wood.withValues(alpha: .18), blurRadius: 16, offset: const Offset(0, 6))],
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(size * .19),
+      child: SvgPicture.asset('assets/branding/angkringan-nusantara.svg', fit: BoxFit.contain),
+    ),
+  );
+}
+
 class BrandPair extends StatelessWidget {
   const BrandPair({super.key, this.size = 64, this.selected});
   final double size;
@@ -147,7 +168,8 @@ class SetupScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(
       mainAxisSize: MainAxisSize.min, children: [
-        const BrandPair(size: 86), const SizedBox(height: 22),
+        const AppBrandMark(size: 104), const SizedBox(height: 16),
+        const BrandPair(size: 43), const SizedBox(height: 14),
         const Text('Konfigurasi aplikasi belum tersedia', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _wood)),
         const SizedBox(height: 10),
         const Text('Build harus menerima kredensial Supabase QA melalui GitHub Actions. Tidak ada koneksi ke database Production.', textAlign: TextAlign.center, style: TextStyle(color: _muted, height: 1.5)),
@@ -184,10 +206,10 @@ class _LoginScreenState extends State<LoginScreen> {
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 18),
-          const Center(child: BrandPair(size: 112)),
+          const Center(child: AppBrandMark(size: 116)),
           const SizedBox(height: 18),
-          const Text('ANGKRINGAN', textAlign: TextAlign.center, style: TextStyle(color: _gold, letterSpacing: 5, fontWeight: FontWeight.w900, fontSize: 12)),
-          const Text('VAN JAVA', textAlign: TextAlign.center, style: TextStyle(color: _maroonDark, fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const Text('ANGKRINGAN', textAlign: TextAlign.center, style: TextStyle(color: _gold, letterSpacing: 4, fontWeight: FontWeight.w900, fontSize: 11)),
+          const Text('NUSANTARA', textAlign: TextAlign.center, style: TextStyle(color: _maroonDark, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
           const Text('Warisan rasa, semangat Nusantara', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 13)),
           const SizedBox(height: 25),
           const JawaPanel(child: Column(children: [
@@ -1133,7 +1155,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
   String receipt(Map<String, dynamic> order) {
     final out = StringBuffer()
-      ..writeln('ANGKRINGAN VAN JAVA')
+      ..writeln('ANGKRINGAN NUSANTARA')
       ..writeln('Pelanggan: ' + (order['customer_name']?.toString() ?? '-'))
       ..writeln('Waktu: ' + dateTimeLabel(order['ordered_at'] ?? order['created_at']))
       ..writeln('Kasir: ' + (order['kasir_name']?.toString() ?? '-'))
@@ -1270,9 +1292,10 @@ class AccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = locations.where((l) => l['id'].toString() == assignedLocation).firstOrNull;
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-      const ScreenTitle('Akun & Pengaturan', 'Identitas akses aplikasi Angkringan Van Java'),
+      const ScreenTitle('Akun & Pengaturan', 'Identitas akses aplikasi Angkringan Nusantara'),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: JawaPanel(child: Column(children: [
-        const BrandPair(size: 62), const SizedBox(height: 12),
+        const AppBrandMark(size: 76), const SizedBox(height: 12),
+        const BrandPair(size: 35),
         Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: _paper)),
         Text(role == 'owner' ? 'OWNER' : 'KASIR', style: const TextStyle(color: _gold, letterSpacing: 2, fontSize: 11)),
         if (location != null) Text(shortBrand(location['name'].toString()) + ' · ' + placeFor(location['name'].toString()), style: const TextStyle(color: Colors.white70, fontSize: 12)),

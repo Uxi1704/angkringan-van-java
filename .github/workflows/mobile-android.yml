@@ -1,4 +1,8 @@
-name: Angkringan Van Java Mobile Build
+name: Angkringan Nusantara Mobile Build
+
+concurrency:
+  group: mobile-app-build-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -38,7 +42,7 @@ jobs:
 
       - name: Add Maven Central to Flutter included-build plugin resolution
         run: |
-          python3 - <<'PY'
+          .ci-venv/bin/python - <<'PY
           from pathlib import Path
           settings = Path("${{ env.FLUTTER_ROOT }}") / "packages/flutter_tools/gradle/settings.gradle.kts"
           content = settings.read_text()
@@ -59,6 +63,40 @@ jobs:
 
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Prepare app icon and store display name
+        run: |
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install --quiet cairosvg
+          .ci-venv/bin/python - <<'PY'
+          import cairosvg
+          import plistlib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          cairosvg.svg2png(
+              url='assets/branding/angkringan-nusantara.svg',
+              write_to='assets/branding/app-icon.png',
+              output_width=1024,
+              output_height=1024,
+          )
+
+          android_ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', android_ns)
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          manifest_tree = ET.parse(manifest)
+          application = manifest_tree.getroot().find('application')
+          if application is None:
+              raise RuntimeError('Android application element not found')
+          application.set('{' + android_ns + '}label', 'Angkringan Nusantara')
+          manifest_tree.write(manifest, encoding='utf-8', xml_declaration=True)
+
+          plist_path = Path('ios/Runner/Info.plist')
+          plist = plistlib.loads(plist_path.read_bytes())
+          plist['CFBundleDisplayName'] = 'Angkringan Nusantara'
+          plist_path.write_bytes(plistlib.dumps(plist, fmt=plistlib.FMT_XML, sort_keys=False))
+          PY
+          dart run flutter_launcher_icons
+
 
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
@@ -86,7 +124,7 @@ jobs:
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: angkringan-van-java-android-debug
+          name: angkringan-nusantara-android-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -110,6 +148,37 @@ jobs:
 
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Prepare app icon and store display name
+        run: |
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install --quiet cairosvg
+          .ci-venv/bin/python - <<'PY'
+          import cairosvg
+          import plistlib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          cairosvg.svg2png(
+              url='assets/branding/angkringan-nusantara.svg',
+              write_to='assets/branding/app-icon.png',
+              output_width=1024,
+              output_height=1024,
+          )
+
+          android_ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', android_ns)
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          manifest_tree = ET.parse(manifest)
+          manifest_tree.getroot().set('{' + android_ns + '}label', 'Angkringan Nusantara')
+          manifest_tree.write(manifest, encoding='utf-8', xml_declaration=True)
+
+          plist_path = Path('ios/Runner/Info.plist')
+          plist = plistlib.loads(plist_path.read_bytes())
+          plist['CFBundleDisplayName'] = 'Angkringan Nusantara'
+          plist_path.write_bytes(plistlib.dumps(plist, fmt=plistlib.FMT_XML, sort_keys=False))
+          PY
+          dart run flutter_launcher_icons
+
 
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
@@ -137,7 +206,7 @@ jobs:
       - name: Upload unsigned iOS app bundle
         uses: actions/upload-artifact@v4
         with:
-          name: angkringan-van-java-ios-unsigned
+          name: angkringan-nusantara-ios-unsigned
           path: build/ios/iphoneos/Runner.app
           if-no-files-found: error
           retention-days: 14
