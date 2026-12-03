@@ -73,6 +73,16 @@ jobs:
           if application is None:
               raise RuntimeError('Android application element not found')
           application.set('{' + android_ns + '}label', 'Angkringan Nusantara')
+          permission_name = '{' + android_ns + '}name'
+          internet_permission = 'android.permission.INTERNET'
+          has_internet = any(
+              node.tag == 'uses-permission' and node.get(permission_name) == internet_permission
+              for node in tree.getroot()
+          )
+          if not has_internet:
+              permission = ET.Element('uses-permission')
+              permission.set(permission_name, internet_permission)
+              tree.getroot().insert(0, permission)
           tree.write(manifest, encoding='utf-8', xml_declaration=True)
           PY
           dart run flutter_launcher_icons
@@ -160,8 +170,12 @@ jobs:
           APK=build/app/outputs/flutter-apk/app-release.apk
           test -s "$APK"
           APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          AAPT=$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n1)
           test -n "$APKSIGNER"
+          test -n "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump permissions "$APK" | grep -q 'android.permission.INTERNET'
+          echo 'Verified: INTERNET permission is present in the signed Release APK.'
           sha256sum "$APK" > "$APK.sha256"
           printf 'App: Angkringan Nusantara\nBackend: Supabase Production\nVersion: 1.1.0+3\nPackage: id.angkringvanjava.angkringan_van_java\n' > build/app/outputs/flutter-apk/release-info.txt
 
