@@ -13,8 +13,9 @@ const display = Fraunces({
 })
 
 export const metadata: Metadata = {
-  title: 'VANJAVA65 & ARJUNA85',
-  description: 'Kasir dan pantauan Angkringan VANJAVA65 dan ARJUNA85',
+  title: 'Angkringan Nusantara | Operasional Lapak',
+  description: 'Satu ruang operasional untuk Angkringan VANJAVA65 dan ARJUNA85.',
+  icons: { icon: '/angkringan-nusantara.svg', shortcut: '/angkringan-nusantara.svg' },
 }
 
 export const viewport: Viewport = {

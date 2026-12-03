@@ -61,6 +61,9 @@ with check (
 );
 
 -- Item visibility follows parent order RLS.
+-- Remove legacy permissive policies before applying parent-order visibility.
+drop policy if exists "Order items viewable by authenticated" on public.order_items;
+drop policy if exists "Kasir can insert order items" on public.order_items;
 drop policy if exists "Order items visible through permitted parent order" on public.order_items;
 create policy "Order items visible through permitted parent order" on public.order_items for select to authenticated
 using (exists(select 1 from public.orders o where o.id=order_items.order_id));
@@ -98,9 +101,11 @@ with check ((select private.current_user_role())='owner'
     and location_id=(select private.current_user_location_id())
     and exists(select 1 from public.menus m where m.id=stocks.menu_id
       and (m.location_id is null or m.location_id=stocks.location_id))));
-create policy "Owner or cashier deletes stock in permitted lapak" on public.stocks for delete to authenticated
-using ((select private.current_user_role())='owner'
-  or ((select private.current_user_role())='kasir' and location_id=(select private.current_user_location_id())));
+-- Stock records can only be removed by Owner (Cashier can still edit assigned stock).
+drop policy if exists "Owner or cashier deletes stock in permitted lapak" on public.stocks;
+drop policy if exists "Owner deletes stock" on public.stocks;
+create policy "Owner deletes stock" on public.stocks for delete to authenticated
+using ((select private.current_user_role())='owner');
 
 -- Stock audit trail; direct writes are denied to app roles.
 create table if not exists public.stock_movements (
@@ -215,3 +220,9 @@ grant execute on function public.reset_kasir_password(uuid,text) to authenticate
 create index if not exists orders_location_created_at_idx on public.orders(location_id,created_at desc);
 create index if not exists order_items_order_id_idx on public.order_items(order_id);
 create index if not exists stocks_location_menu_idx on public.stocks(location_id,menu_id);
+
+-- The Data API grants are explicit. Anonymous users cannot access operational tables.
+revoke all on table public.profiles, public.menus, public.orders, public.order_items, public.stocks
+from anon;
+
+notify pgrst, 'reload schema';
