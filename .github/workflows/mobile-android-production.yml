@@ -26,9 +26,6 @@ jobs:
       SUPABASE_PROD_URL: https://nldakzawqpzycwfxhgiz.supabase.co
       SUPABASE_PROD_PUBLISHABLE_KEY: sb_publishable_wOSIDqKHkIy7Q_CfZcvh1Q_KUsg-6Gr
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -49,9 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!name:-}" ]]; then echo "Missing required GitHub Actions secret: $name"; exit 1; fi
-          done
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" ]]; then echo 'Missing required GitHub Actions secret: ANDROID_KEYSTORE_BASE64'; exit 1; fi
           case "$SUPABASE_PROD_URL" in https://*.supabase.co) ;; *) echo 'SUPABASE_PROD_URL is not a valid Supabase HTTPS project URL'; exit 1 ;; esac
           case "$SUPABASE_PROD_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) echo 'Use a Supabase publishable key, not a service-role or secret key'; exit 1 ;; esac
 
@@ -86,15 +81,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/angkringan-release.jks
-          chmod 600 android/app/angkringan-release.jks
-          cat > android/key.properties <<EOF
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyPassword=$ANDROID_KEY_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          storeFile=angkringan-release.jks
-          EOF
-          chmod 600 android/key.properties
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/angkringan-signing-bundle.zip
+          unzip -l /tmp/angkringan-signing-bundle.zip
+          unzip -o /tmp/angkringan-signing-bundle.zip -d android >/dev/null
+          test -s android/app/angkringan-release.jks
+          test -s android/key.properties
+          chmod 600 android/app/angkringan-release.jks android/key.properties
+          rm -f /tmp/angkringan-signing-bundle.zip
           python3 - <<'PY'
           from pathlib import Path
           import re
