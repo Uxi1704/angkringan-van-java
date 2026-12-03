@@ -1,7 +1,7 @@
 name: angkringan_van_java
 description: Aplikasi operasional Angkringan Nusantara untuk Owner dan Kasir.
 publish_to: "none"
-version: 1.1.0+3
+version: 1.1.1+4
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
