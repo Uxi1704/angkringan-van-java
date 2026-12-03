@@ -60,7 +60,7 @@ export default function StokPage() {
     }
     const nextLocs = sortLocations(locs || [])
     setLocations(nextLocs)
-    setLocationId(profile.role === 'kasir' ? (profile.location_id || '') : (current || nextLocs[0]?.id || ''))
+    setLocationId((previous) => profile.role === 'kasir' ? (profile.location_id || '') : (previous || nextLocs[0]?.id || ''))
     setMenus(menuData || [])
     setStocks(stockData || [])
     if (profile.role === 'kasir' && !profile.location_id) setError('Akun kasir belum ditetapkan ke lapak. Hubungi Owner.')
@@ -141,7 +141,7 @@ export default function StokPage() {
       {notice ? <p className="mb-3 rounded-lg bg-white/90 px-3 py-2 text-sm text-primary">{notice}</p> : null}
       {error ? <p className="mb-3 rounded-lg bg-white/90 px-3 py-2 text-sm text-sogan">{error}</p> : null}
       <ul className="space-y-1.5">
-        {menus.filter((menu) => menuKind(menu.category) === kind && (!splitReady || menu.location_id === locationId)).map((menu) => {
+        {menus.filter((menu) => menuKind(menu.category) === kind && (!splitReady || menu.location_id === null || menu.location_id === locationId)).map((menu) => {
           const qty = stocks.find((row) => row.menu_id === menu.id && row.location_id === locationId)?.quantity ?? 0
           const unit = menuUnit(menu.unit)
           const low = qty > 0 && qty <= 5
