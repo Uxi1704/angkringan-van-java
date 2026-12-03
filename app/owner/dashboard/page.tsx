@@ -122,8 +122,16 @@ export default function OwnerDashboard() {
     let end = new Date(start)
     if (exportPeriod === 'daily') end.setUTCDate(end.getUTCDate() + 1)
     if (exportPeriod === 'weekly') end.setUTCDate(end.getUTCDate() + 7)
-    if (exportPeriod === 'monthly') end = new Date(new Date(start).setUTCMonth(start.getUTCMonth() + 1))
-    if (exportPeriod === 'yearly') end = new Date(new Date(start).setUTCFullYear(start.getUTCFullYear() + 1))
+    if (exportPeriod === 'monthly') {
+      const [year, month] = exportDate.slice(0, 7).split('-').map(Number)
+      const nextYear = month === 12 ? year + 1 : year
+      const nextMonth = month === 12 ? 1 : month + 1
+      end = new Date(`${nextYear}-${String(nextMonth).padStart(2, '0')}-01T00:00:00+07:00`)
+    }
+    if (exportPeriod === 'yearly') {
+      const nextYear = Number(exportDate.slice(0, 4)) + 1
+      end = new Date(`${nextYear}-01-01T00:00:00+07:00`)
+    }
     const startIso = start.toISOString()
     const endIso = end.toISOString()
     const orFilter = `and(ordered_at.gte.${startIso},ordered_at.lt.${endIso}),and(ordered_at.is.null,created_at.gte.${startIso},created_at.lt.${endIso})`
