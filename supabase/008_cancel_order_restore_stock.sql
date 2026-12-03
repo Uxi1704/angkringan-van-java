@@ -65,7 +65,13 @@ declare
   v_item record;
   v_rows integer;
 begin
-  if old.status is distinct from 'cancelled' and new.status = 'cancelled' then
+  if old.status = 'cancelled' and new.status is distinct from 'cancelled' then
+    raise exception 'Pesanan yang sudah dibatalkan tidak dapat diaktifkan kembali';
+  end if;
+
+  if old.status is distinct from 'cancelled'
+     and new.status = 'cancelled'
+     and old.status = 'completed' then
     select p.role
       into v_role
     from public.profiles p
@@ -73,6 +79,12 @@ begin
 
     if v_role is distinct from 'owner' then
       raise exception 'Hanya Owner yang dapat membatalkan pesanan';
+    end if;
+
+    if not exists (
+      select 1 from public.order_items oi where oi.order_id = new.id
+    ) then
+      raise exception 'Rincian pesanan kosong; pembatalan dibatalkan';
     end if;
 
     if exists (
