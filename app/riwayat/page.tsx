@@ -83,8 +83,9 @@ export default function RiwayatPage() {
 
     const { start, end } = dayRange(selected)
 
-    // Load recent orders and filter by date on the client.
-    // This is safer for schema differences and avoids complex OR filters.
+    // Filter on the database so older selected dates are not hidden by a
+    // fixed "latest 300 orders" window. Use ordered_at, with created_at fallback.
+    const dateFilter = `and(ordered_at.gte.${start},ordered_at.lt.${end}),and(ordered_at.is.null,created_at.gte.${start},created_at.lt.${end})`
     const withItems = 'id, total, status, created_at, ordered_at, customer_name, note, kasir_name, location_id, locations(name), order_items(menu_name, quantity, price, subtotal)'
     let orderQuery = supabase
       .from('orders')
@@ -92,21 +93,21 @@ export default function RiwayatPage() {
       .neq('status', 'cancelled')
     if (profile.role === 'kasir') orderQuery = orderQuery.eq('location_id', profile.location_id)
     let result: { data: any[] | null; error: any } = await orderQuery
+      .or(dateFilter)
       .order('created_at', { ascending: false })
-      .limit(300)
 
     if (result.error && /kasir_name|note/i.test(result.error.message)) {
       const slimmer = 'id, total, status, created_at, ordered_at, customer_name, location_id, locations(name), order_items(menu_name, quantity, price, subtotal)'
       let fallbackQuery = supabase.from('orders').select(slimmer).neq('status', 'cancelled')
       if (profile.role === 'kasir') fallbackQuery = fallbackQuery.eq('location_id', profile.location_id)
-      result = await fallbackQuery.order('created_at', { ascending: false }).limit(300)
+      result = await fallbackQuery.or(dateFilter).order('created_at', { ascending: false })
     }
 
     if (result.error && /order_items|relationship/i.test(result.error.message)) {
       const plain = 'id, total, status, created_at, ordered_at, customer_name, location_id, locations(name)'
       let plainQuery = supabase.from('orders').select(plain).neq('status', 'cancelled')
       if (profile.role === 'kasir') plainQuery = plainQuery.eq('location_id', profile.location_id)
-      result = await plainQuery.order('created_at', { ascending: false }).limit(300)
+      result = await plainQuery.or(dateFilter).order('created_at', { ascending: false })
     }
 
     if (result.error) {
@@ -124,18 +125,7 @@ export default function RiwayatPage() {
       order_items: asItems(row.order_items),
     })) as Order[]
 
-    const filtered = rows.filter((order) => {
-      const when = order.ordered_at || order.created_at
-      const key = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Jakarta',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(new Date(when))
-      return key === selected
-    })
-
-    setOrders(filtered)
+    setOrders(rows)
     setLoading(false)
   }, [router, supabase])
 
