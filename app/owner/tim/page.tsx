@@ -4,11 +4,14 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
+type Location = { id: string; name: string }
 type Staff = {
   id: string
   email: string
   full_name: string | null
   role: string
+  location_id: string | null
+  location_name: string | null
 }
 
 function explain(message: string) {
@@ -25,6 +28,9 @@ export default function TimPage() {
   const supabase = createClient()
   const router = useRouter()
   const [staff, setStaff] = useState<Staff[]>([])
+  const [locations, setLocations] = useState<Location[]>([])
+  const [newLocationId, setNewLocationId] = useState('')
+  const [assignments, setAssignments] = useState<Record<string, string>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [passwords, setPasswords] = useState<Record<string, string>>({})
   const [name, setName] = useState('')
@@ -48,10 +54,17 @@ export default function TimPage() {
       router.push('/kasir/dashboard')
       return
     }
-    const { data, error: queryError } = await supabase.rpc('list_staff')
+    const [{ data, error: queryError }, { data: locationRows }] = await Promise.all([
+      supabase.rpc('list_staff_with_location'),
+      supabase.from('locations').select('id, name').order('name'),
+    ])
     if (queryError) setError(explain(queryError.message))
     const rows = (data || []) as Staff[]
+    const locs = (locationRows || []) as Location[]
     setStaff(rows)
+    setLocations(locs)
+    setNewLocationId((current) => current || locs[0]?.id || '')
+    setAssignments(Object.fromEntries(rows.map((row) => [row.id, row.location_id || ''])))
     setNames(Object.fromEntries(rows.map((row) => [row.id, row.full_name || ''])))
     setLoading(false)
   }
@@ -66,6 +79,18 @@ export default function TimPage() {
       p_password: password,
       p_full_name: name.trim(),
     })
+    if (!rpcError && data) {
+      const { error: assignError } = await supabase.rpc('assign_kasir_location', {
+        p_user_id: data,
+        p_location_id: newLocationId,
+      })
+      if (assignError) {
+        setPending('')
+        setError('Akun berhasil dibuat, tetapi penetapan lapak gagal: ' + assignError.message)
+        await load()
+        return
+      }
+    }
     setPending('')
     if (rpcError) {
       setError(explain(rpcError.message))
@@ -75,6 +100,22 @@ export default function TimPage() {
     setEmail('')
     setPassword('')
     setNotice('Akun kasir sudah dibuat. Mereka bisa langsung masuk.')
+    await load()
+  }
+
+  async function assignLocation(id: string) {
+    const locationId = assignments[id]
+    if (!locationId) { setError('Pilih lapak untuk kasir.'); return }
+    setError('')
+    setNotice('')
+    setPending(id + ':location')
+    const { error: rpcError } = await supabase.rpc('assign_kasir_location', {
+      p_user_id: id,
+      p_location_id: locationId,
+    })
+    setPending('')
+    if (rpcError) { setError(rpcError.message); return }
+    setNotice('Penempatan lapak kasir berhasil diperbarui.')
     await load()
   }
 
@@ -149,9 +190,19 @@ export default function TimPage() {
               <p className="font-semibold">{person.full_name || person.email}</p>
               <p className="text-xs text-stone-500">{person.role === 'owner' ? 'Pemilik' : 'Kasir'}</p>
             </div>
-            <p className="mb-3 text-sm text-stone-600">{person.email}</p>
+            <p className="mb-1 text-sm text-stone-600">{person.email}</p>
+            {person.role === 'kasir' ? <p className="mb-3 text-xs font-semibold text-primary">Lapak: {person.location_name || 'Belum ditetapkan'}</p> : null}
             {person.role === 'kasir' ? (
               <div className="space-y-2">
+                <div className="flex gap-2">
+                  <select value={assignments[person.id] || ''} onChange={(e) => setAssignments((current) => ({ ...current, [person.id]: e.target.value }))} className="h-11 min-w-0 flex-1 rounded-lg border px-3 text-sm">
+                    <option value="">Pilih lapak</option>
+                    {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                  </select>
+                  <button type="button" disabled={pending === person.id + ':location'} onClick={() => assignLocation(person.id)} className="h-11 shrink-0 rounded-lg bg-primary px-3 text-sm text-white disabled:opacity-50">
+                    {pending === person.id + ':location' ? '...' : 'Atur lapak'}
+                  </button>
+                </div>
                 <div className="flex gap-2">
                   <input
                     value={names[person.id] ?? ''}
