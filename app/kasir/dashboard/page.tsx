@@ -82,7 +82,7 @@ export default function KasirDashboard() {
     }
     const nextLocs = sortLocations(locs || [])
     setLocations(nextLocs)
-    setLocationId(profile?.role === 'kasir' ? (profile.location_id || '') : (current || nextLocs[0]?.id || ''))
+    setLocationId((previous) => profile?.role === 'kasir' ? (profile.location_id || '') : (previous || nextLocs[0]?.id || ''))
     setMenus(menuData || [])
     setStocks(stockData || [])
     if (profile?.role === 'kasir' && !profile.location_id) setError('Akun kasir belum ditetapkan ke lapak. Hubungi Owner.')
@@ -91,7 +91,7 @@ export default function KasirDashboard() {
   }
 
   const stallMenus = useMemo(
-    () => menus.filter((menu) => !splitReady || menu.location_id === locationId),
+    () => menus.filter((menu) => !splitReady || menu.location_id === null || menu.location_id === locationId),
     [menus, splitReady, locationId],
   )
   const visibleMenus = useMemo(
