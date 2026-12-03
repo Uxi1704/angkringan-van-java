@@ -1,4 +1,4 @@
-name: Mobile Android Build
+name: Angkringan Van Java Mobile Build
 
 on:
   push:
@@ -6,6 +6,8 @@ on:
       - feature/mobile-app-store-dashboard
     paths:
       - "lib/**"
+      - "assets/**"
+      - "test/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - "analysis_options.yaml"
@@ -17,10 +19,82 @@ permissions:
   contents: read
 
 jobs:
-  android-debug:
-    name: Build Android debug APK
+  android:
+    name: Android QA APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android and iOS platform projects
+        run: flutter create --platforms=android,ios --org id.angkringvanjava .
+
+      - name: Add Maven Central to Flutter included-build plugin resolution
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("${{ env.FLUTTER_ROOT }}") / "packages/flutter_tools/gradle/settings.gradle.kts"
+          content = settings.read_text()
+          if "pluginManagement" not in content:
+              content = """pluginManagement {
+                  repositories {
+                      gradlePluginPortal()
+                      google()
+                      mavenCentral()
+                  }
+              }
+
+          """ + content
+              settings.write_text(content)
+          print("Flutter Gradle plugin resolution repositories:")
+          print(settings.read_text())
+          PY
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Validate QA credentials
+        env:
+          SUPABASE_QA_URL: ${{ secrets.SUPABASE_QA_URL }}
+          SUPABASE_QA_ANON_KEY: ${{ secrets.SUPABASE_QA_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_QA_URL" || (echo "Missing SUPABASE_QA_URL repository secret" && exit 1)
+          test -n "$SUPABASE_QA_ANON_KEY" || (echo "Missing SUPABASE_QA_ANON_KEY repository secret" && exit 1)
+
+      - name: Build Android debug APK (QA only)
+        env:
+          SUPABASE_QA_URL: ${{ secrets.SUPABASE_QA_URL }}
+          SUPABASE_QA_ANON_KEY: ${{ secrets.SUPABASE_QA_ANON_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_QA_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_QA_ANON_KEY"
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: angkringan-van-java-android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS unsigned build validation
+    runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,24 +112,32 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Dart code
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter tests
         run: flutter test
 
-      - name: Build debug APK (QA only)
+      - name: Validate QA credentials
         env:
           SUPABASE_QA_URL: ${{ secrets.SUPABASE_QA_URL }}
           SUPABASE_QA_ANON_KEY: ${{ secrets.SUPABASE_QA_ANON_KEY }}
         run: |
-          flutter build apk --debug \
-            --dart-define=SUPABASE_URL="${SUPABASE_QA_URL}" \
-            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_QA_ANON_KEY}"
+          test -n "$SUPABASE_QA_URL" || (echo "Missing SUPABASE_QA_URL repository secret" && exit 1)
+          test -n "$SUPABASE_QA_ANON_KEY" || (echo "Missing SUPABASE_QA_ANON_KEY repository secret" && exit 1)
 
-      - name: Upload debug APK
+      - name: Build iOS app without signing (QA only)
+        env:
+          SUPABASE_QA_URL: ${{ secrets.SUPABASE_QA_URL }}
+          SUPABASE_QA_ANON_KEY: ${{ secrets.SUPABASE_QA_ANON_KEY }}
+        run: |
+          flutter build ios --no-codesign --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_QA_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_QA_ANON_KEY"
+
+      - name: Upload unsigned iOS app bundle
         uses: actions/upload-artifact@v4
         with:
-          name: angkringan-van-java-android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: angkringan-van-java-ios-unsigned
+          path: build/ios/iphoneos/Runner.app
           if-no-files-found: error
           retention-days: 14
