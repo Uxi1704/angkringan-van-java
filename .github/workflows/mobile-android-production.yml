@@ -177,12 +177,12 @@ jobs:
           "$AAPT" dump permissions "$APK" | grep -q 'android.permission.INTERNET'
           echo 'Verified: INTERNET permission is present in the signed Release APK.'
           sha256sum "$APK" > "$APK.sha256"
-          printf 'App: Angkringan Nusantara\nBackend: Supabase Production\nVersion: 1.1.0+3\nPackage: id.angkringvanjava.angkringan_van_java\n' > build/app/outputs/flutter-apk/release-info.txt
+          printf 'App: Angkringan Nusantara\nBackend: Supabase Production\nVersion: 1.1.1+4\nPackage: id.angkringvanjava.angkringan_van_java\n' > build/app/outputs/flutter-apk/release-info.txt
 
       - name: Upload signed APK for direct distribution
         uses: actions/upload-artifact@v4
         with:
-          name: angkringan-nusantara-android-production-v1.1.0-build3
+          name: angkringan-nusantara-android-production-v1.1.1-build4
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/app-release.apk.sha256
