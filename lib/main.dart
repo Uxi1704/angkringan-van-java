@@ -34,6 +34,9 @@ String statusText(String? value) => switch (value) {
 };
 String logoFor(String name) => name.toLowerCase().contains('arjuna') || name.toLowerCase().contains('sebabi')
     ? 'assets/branding/logo-arjuna85.jpg' : 'assets/branding/logo-vanjava65.jpg';
+bool isBeverageCategory(Object? category) =>
+    category?.toString().trim().toLowerCase() == 'minuman';
+
 String shortBrand(String name) => name.toLowerCase().contains('arjuna') || name.toLowerCase().contains('sebabi') ? 'ARJUNA85' : 'VANJAVA65';
 String placeFor(String name) => shortBrand(name) == 'ARJUNA85' ? 'Simpang Sebabi' : 'Simpang Bangkal';
 
@@ -120,7 +123,7 @@ class BrandPair extends StatelessWidget {
       child: Container(
         width: size, height: size, padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(shape: BoxShape.circle, color: _ink, border: Border.all(color: _gold, width: 1.6)),
-        child: ClipOval(child: Image.asset(logoFor(name), fit: BoxFit.cover)),
+        child: ClipOval(child: Image.asset(logoFor(name), fit: BoxFit.contain, filterQuality: FilterQuality.high)),
       ),
     )).toList());
   }
@@ -678,75 +681,305 @@ class _InventoryScreenState extends State<InventoryScreen> {
   bool loading = true;
   String? error;
   final Map<String, TextEditingController> controllers = {};
+
   @override
-  void initState() { super.initState(); locationId = widget.owner ? (widget.locations.isEmpty ? null : widget.locations.first['id'].toString()) : widget.assignedLocation; load(); }
+  void initState() {
+    super.initState();
+    locationId = widget.owner
+        ? (widget.locations.isEmpty ? null : widget.locations.first['id'].toString())
+        : widget.assignedLocation;
+    load();
+  }
+
   @override
-  void dispose() { for (final c in controllers.values) { c.dispose(); } super.dispose(); }
+  void dispose() {
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get beverageItems =>
+      items.where((item) => isBeverageCategory(item['category'])).toList();
+
+  List<Map<String, dynamic>> get foodItems =>
+      items.where((item) => !isBeverageCategory(item['category'])).toList();
+
+  List<Map<String, dynamic>> get beverageMovements =>
+      movements.where((movement) => isBeverageCategory(movement['menu_category'])).toList();
+
+  List<Map<String, dynamic>> get foodMovements =>
+      movements.where((movement) => !isBeverageCategory(movement['menu_category'])).toList();
+
   Future<void> load() async {
-    if (locationId == null) return;
-    setState(() { loading = true; error = null; });
+    if (locationId == null) {
+      if (mounted) setState(() => loading = false);
+      return;
+    }
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final results = await Future.wait([
-        db.from('menus').select('id,name,category,unit,is_active,location_id').eq('is_active', true).order('name'),
+        db.from('menus').select('id,name,category,unit,is_active,location_id').order('name'),
         db.from('stocks').select('id,menu_id,quantity,location_id').eq('location_id', locationId!),
-        db.from('stock_movements').select('id,menu_id,quantity_delta,change_reason,changed_at').eq('location_id', locationId!).order('changed_at', ascending: false).limit(12),
+        db.from('stock_movements').select('id,menu_id,quantity_delta,change_reason,changed_at')
+            .eq('location_id', locationId!)
+            .order('changed_at', ascending: false)
+            .limit(12),
       ]);
-      final menus = List<Map<String, dynamic>>.from(results[0]).where((m) => m['location_id'] == null || m['location_id'] == locationId).toList();
-      final stocks = {for (final r in List<Map<String, dynamic>>.from(results[1])) r['menu_id'].toString(): r};
-      final joined = menus.map((m) {
-        final s = stocks[m['id'].toString()];
-        return {...m, 'stock_id': s?['id'], 'quantity': (s?['quantity'] as num?)?.toInt() ?? 0};
+
+      final scopedMenus = List<Map<String, dynamic>>.from(results[0])
+          .where((menu) => menu['location_id'] == null || menu['location_id'] == locationId)
+          .toList();
+      final activeMenus = scopedMenus.where((menu) => menu['is_active'] == true).toList();
+      final menuById = {
+        for (final menu in scopedMenus) menu['id'].toString(): menu,
+      };
+      final stocks = {
+        for (final row in List<Map<String, dynamic>>.from(results[1]))
+          row['menu_id'].toString(): row,
+      };
+      final joined = activeMenus.map((menu) {
+        final stock = stocks[menu['id'].toString()];
+        return {
+          ...menu,
+          'stock_id': stock?['id'],
+          'quantity': (stock?['quantity'] as num?)?.toInt() ?? 0,
+        };
       }).toList();
-      if (mounted) setState(() {
-        items = joined; movements = List<Map<String, dynamic>>.from(results[2]); loading = false;
-        for (final m in items) { final id = m['id'].toString(); controllers.putIfAbsent(id, () => TextEditingController()); controllers[id]!.text = m['quantity'].toString(); }
-      });
-    } catch (e) { if (mounted) setState(() { error = 'Data stok belum bisa dibaca: ' + e.toString(); loading = false; }); }
+
+      final mappedMovements = List<Map<String, dynamic>>.from(results[2]).map((movement) {
+        final menu = menuById[movement['menu_id'].toString()];
+        return {
+          ...movement,
+          'menu_name': menu?['name']?.toString() ?? 'Menu tidak tersedia',
+          'menu_category': menu?['category'],
+        };
+      }).toList();
+
+      if (mounted) {
+        setState(() {
+          items = joined;
+          movements = mappedMovements;
+          loading = false;
+          for (final item in items) {
+            final id = item['id'].toString();
+            controllers.putIfAbsent(id, () => TextEditingController());
+            controllers[id]!.text = item['quantity'].toString();
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = 'Data stok belum bisa dibaca: $e';
+          loading = false;
+        });
+      }
+    }
   }
+
   Future<void> save(Map<String, dynamic> item) async {
-    final id = item['id'].toString(), raw = controllers[id]?.text.trim() ?? '';
-    final qty = int.tryParse(raw);
-    if (qty == null || qty < 0 || qty > 100000) { setState(() => error = 'Stok harus berupa angka 0 sampai 100.000.'); return; }
+    final id = item['id'].toString();
+    final raw = controllers[id]?.text.trim() ?? '';
+    final quantity = int.tryParse(raw);
+    if (quantity == null || quantity < 0 || quantity > 100000) {
+      setState(() => error = 'Stok harus berupa angka 0 sampai 100.000.');
+      return;
+    }
     try {
       if (item['stock_id'] == null) {
-        await db.from('stocks').insert({'menu_id': id, 'location_id': locationId, 'quantity': qty});
+        await db.from('stocks').insert({
+          'menu_id': id,
+          'location_id': locationId,
+          'quantity': quantity,
+        });
       } else {
-        await db.from('stocks').update({'quantity': qty, 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', item['stock_id']);
+        await db.from('stocks').update({
+          'quantity': quantity,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', item['stock_id']);
       }
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stok berhasil disimpan dan dicatat.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Stok berhasil disimpan dan dicatat.')),
+        );
+      }
       await load();
-    } catch (e) { setState(() => error = e.toString()); }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
   }
+
+  Widget sectionHeading(String title, int count, IconData icon) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+    child: Row(children: [
+      Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: _gold.withValues(alpha: .18),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Icon(icon, color: _maroon, size: 19),
+      ),
+      const SizedBox(width: 10),
+      Expanded(child: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: _wood),
+      )),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: _paper2,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text('$count menu', style: const TextStyle(fontSize: 10, color: _muted, fontWeight: FontWeight.w800)),
+      ),
+    ]),
+  );
+
+  Widget stockCard(Map<String, dynamic> item) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+      child: Row(children: [
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, color: _wood)),
+            const SizedBox(height: 3),
+            Text(
+              '${item['unit']?.toString() ?? 'pcs'} · ${item['category']?.toString() ?? 'makanan'}',
+              style: const TextStyle(color: _muted, fontSize: 11),
+            ),
+          ],
+        )),
+        SizedBox(
+          width: 82,
+          child: TextField(
+            controller: controllers[item['id'].toString()],
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            decoration: const InputDecoration(labelText: 'Stok', isDense: true),
+          ),
+        ),
+        const SizedBox(width: 7),
+        IconButton(
+          tooltip: 'Simpan stok',
+          onPressed: () => save(item),
+          icon: const Icon(Icons.save_outlined, color: _maroon),
+        ),
+      ]),
+    ),
+  );
+
+  Widget stockGroup(String title, IconData icon, List<Map<String, dynamic>> group) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      sectionHeading(title, group.length, icon),
+      if (group.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
+          child: messageBox('Belum ada menu pada bagian ini.'),
+        )
+      else
+        ...group.map(stockCard),
+    ],
+  );
+
+  Widget movementGroup(String title, IconData icon, List<Map<String, dynamic>> group) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      sectionHeading(title, group.length, icon),
+      if (group.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
+          child: messageBox('Belum ada riwayat stok pada bagian ini.'),
+        )
+      else
+        ...group.map((movement) {
+          final delta = (movement['quantity_delta'] as num?)?.toInt() ?? 0;
+          return ListTile(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 1),
+            leading: CircleAvatar(
+              radius: 17,
+              backgroundColor: delta >= 0 ? const Color(0xFFE4EBDD) : const Color(0xFFF4E1DF),
+              child: Icon(
+                delta >= 0 ? Icons.south_west : Icons.north_east,
+                color: delta >= 0 ? Colors.green.shade800 : _maroon,
+                size: 17,
+              ),
+            ),
+            title: Text(
+              movement['menu_name']?.toString() ?? 'Perubahan stok',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _wood),
+            ),
+            subtitle: Text(
+              '${movement['change_reason']?.toString() ?? 'manual'} · ${dateTimeLabel(movement['changed_at'])}',
+              style: const TextStyle(fontSize: 10, color: _muted),
+            ),
+            trailing: Text(
+              '${delta > 0 ? '+' : ''}$delta',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: delta >= 0 ? Colors.green.shade800 : _maroon,
+              ),
+            ),
+          );
+        }),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => Column(children: [
-    const ScreenTitle('Persediaan Lapak', 'Catat stok menu dan pantau riwayat perubahan'),
-    if (widget.owner && widget.locations.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: DropdownButtonFormField<String>(
-      value: locationId, decoration: const InputDecoration(labelText: 'Pilih lapak'),
-      items: widget.locations.map((l) => DropdownMenuItem(value: l['id'].toString(), child: Text(shortBrand(l['name'].toString())))).toList(),
-      onChanged: (v) { setState(() => locationId = v); load(); },
-    )),
-    if (!widget.owner && widget.locations.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: messageBox('Lapak tugas: ' + shortBrand(widget.locations.first['name'].toString()))),
-    if (error != null) Padding(padding: const EdgeInsets.all(12), child: messageBox(error!, danger: true)),
-    Expanded(child: loading ? loadingView() : RefreshIndicator(color: _maroon, onRefresh: load, child: ListView(padding: const EdgeInsets.only(bottom: 20), children: [
-      ...items.map((m) => Card(margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5), child: Padding(padding: const EdgeInsets.all(13), child: Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, color: _wood)),
-          Text((m['unit']?.toString() ?? 'pcs') + ' · ' + (m['category']?.toString() ?? 'menu'), style: const TextStyle(color: _muted, fontSize: 11)),
-        ])),
-        SizedBox(width: 82, child: TextField(controller: controllers[m['id'].toString()], keyboardType: TextInputType.number, textAlign: TextAlign.center, decoration: const InputDecoration(labelText: 'Stok', isDense: true))),
-        const SizedBox(width: 7), IconButton(onPressed: () => save(m), icon: const Icon(Icons.save_outlined, color: _maroon)),
-      ])))),
-      const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 7), child: Text('Riwayat stok terbaru', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: _wood))),
-      ...movements.map((m) {
-        final item = items.where((i) => i['id'] == m['menu_id']).firstOrNull;
-        final delta = (m['quantity_delta'] as num?)?.toInt() ?? 0;
-        return ListTile(dense: true, leading: Icon(delta >= 0 ? Icons.south_west : Icons.north_east, color: delta >= 0 ? Colors.green : _maroon),
-          title: Text(item?['name']?.toString() ?? 'Perubahan stok'),
-          subtitle: Text((m['change_reason']?.toString() ?? 'manual') + ' · ' + dateTimeLabel(m['changed_at'])),
-          trailing: Text((delta > 0 ? '+' : '') + delta.toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
-        );
-      }),
-    ]))),
+    const ScreenTitle('Persediaan Lapak', 'Stok makanan dan minuman dipisahkan agar mudah dicatat'),
+    if (widget.owner && widget.locations.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: DropdownButtonFormField<String>(
+          value: locationId,
+          decoration: const InputDecoration(labelText: 'Pilih lapak'),
+          items: widget.locations.map((location) => DropdownMenuItem(
+            value: location['id'].toString(),
+            child: Text(shortBrand(location['name'].toString())),
+          )).toList(),
+          onChanged: (value) {
+            setState(() => locationId = value);
+            load();
+          },
+        ),
+      ),
+    if (!widget.owner && widget.locations.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: messageBox('Lapak tugas: ${shortBrand(widget.locations.first['name'].toString())}'),
+      ),
+    if (error != null)
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: messageBox(error!, danger: true),
+      ),
+    Expanded(
+      child: loading
+          ? loadingView()
+          : RefreshIndicator(
+              color: _maroon,
+              onRefresh: load,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  stockGroup('Stok Minuman', Icons.local_cafe_outlined, beverageItems),
+                  stockGroup('Stok Makanan', Icons.restaurant_outlined, foodItems),
+                  movementGroup('Riwayat Stok Minuman', Icons.local_cafe_outlined, beverageMovements),
+                  movementGroup('Riwayat Stok Makanan', Icons.restaurant_outlined, foodMovements),
+                ],
+              ),
+            ),
+    ),
   ]);
 }
 

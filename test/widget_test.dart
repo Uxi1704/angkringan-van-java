@@ -8,4 +8,13 @@ void main() {
     expect(find.text('Konfigurasi aplikasi belum tersedia'), findsOneWidget);
     expect(find.text('MASUK'), findsNothing);
   });
+
+  test('inventory grouping follows the website category rule', () {
+    expect(isBeverageCategory('minuman'), isTrue);
+    expect(isBeverageCategory(' MINUMAN '), isTrue);
+    expect(isBeverageCategory('makanan'), isFalse);
+    expect(isBeverageCategory('gorengan'), isFalse);
+    expect(isBeverageCategory(null), isFalse);
+    expect(isBeverageCategory(''), isFalse);
+  });
 }
