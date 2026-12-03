@@ -19,7 +19,7 @@ The Android CI workflow generates the 1024px launcher icon from the master SVG a
 - The automated development-branch workflow builds a **QA debug APK only** using `SUPABASE_QA_URL` and `SUPABASE_QA_ANON_KEY`.
 - Production schema, stock movement history and cashier-lapak RLS are now installed and verified on the Production project. Existing Production transactions and stock quantities were preserved. A private pre-release snapshot is stored in `release_backup_20261203_pre_mobile`.
 
-The signed direct-download Production APK is built by `.github/workflows/mobile-android-production.yml` through manual `workflow_dispatch` on `main`. It requires these GitHub Actions repository secrets: `SUPABASE_PROD_URL`, `SUPABASE_PROD_PUBLISHABLE_KEY`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The permanent keystore must be backed up securely and reused for every future APK update. Never put a service-role key in the mobile app. This release workflow does not publish to Google Play or deploy the website/database.
+The signed direct-download Production APK is built by `.github/workflows/mobile-android-production.yml` through manual `workflow_dispatch` on `main`. It requires four GitHub Actions repository secrets for the persistent signing identity: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The workflow embeds only the Supabase project URL and public publishable key (never a service-role key). The permanent keystore must be backed up securely and reused for every future APK update. Never put a service-role key in the mobile app. This release workflow does not publish to Google Play or deploy the website/database.
 
 ## Included workflows
 

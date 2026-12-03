@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      SUPABASE_PROD_URL: ${{ secrets.SUPABASE_PROD_URL }}
-      SUPABASE_PROD_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PROD_PUBLISHABLE_KEY }}
+      SUPABASE_PROD_URL: https://nldakzawqpzycwfxhgiz.supabase.co
+      SUPABASE_PROD_PUBLISHABLE_KEY: sb_publishable_wOSIDqKHkIy7Q_CfZcvh1Q_KUsg-6Gr
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in SUPABASE_PROD_URL SUPABASE_PROD_PUBLISHABLE_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then echo "Missing required GitHub Actions secret: $name"; exit 1; fi
           done
           case "$SUPABASE_PROD_URL" in https://*.supabase.co) ;; *) echo 'SUPABASE_PROD_URL is not a valid Supabase HTTPS project URL'; exit 1 ;; esac
