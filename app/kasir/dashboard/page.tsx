@@ -215,21 +215,21 @@ export default function KasirDashboard() {
   const current = stallBrand(locations.find((item) => item.id === locationId)?.name || '')
 
   return (
-    <div className="no-print mx-auto min-h-screen max-w-lg px-4 pb-40 pt-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
+    <div className="no-print mx-auto min-h-screen max-w-xl px-4 pb-40 pt-5">
+      <div className="mb-5 flex items-start justify-between gap-3 rounded-3xl border border-white/70 bg-white/90 p-4 shadow-sm backdrop-blur">
         <div className="flex items-center gap-3">
           <img src={current.logo} alt={current.short} className="h-14 w-14 rounded-full object-cover" />
           <div>
             <p className="text-xs font-medium text-primary">{current.brand}</p>
-            <h1 className="text-2xl font-bold">Catat pesanan</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Catat pesanan</h1>
             <p className="text-xs text-stone-500">Kasir: {cashierName} · {current.place}</p>
           </div>
         </div>
         <button onClick={logout} className="text-sm text-sogan">Keluar</button>
       </div>
 
-      <div className="mb-4 flex gap-2 text-sm">
-        <Link href="/kasir/stok" className="rounded-full bg-white px-3 py-2 font-medium text-primary shadow-sm">Stok</Link>
+      <div className="mb-5 flex gap-2 overflow-x-auto pb-1 text-sm">
+        <Link href="/kasir/stok" className="shrink-0 rounded-full border border-primary/10 bg-white px-4 py-2.5 font-semibold text-primary shadow-sm transition active:scale-[0.98]">Stok</Link>
         <Link href="/riwayat" className="rounded-full bg-white px-3 py-2 font-medium text-primary shadow-sm">Riwayat</Link>
         {role === 'owner' ? <Link href="/owner/dashboard" className="rounded-full bg-white px-3 py-2 font-medium text-primary shadow-sm">Pantau</Link> : null}
       </div>
@@ -244,7 +244,7 @@ export default function KasirDashboard() {
       )}
       {!splitReady ? <p className="mb-4 mt-2 text-sm text-sogan">Menu dua angkringan masih tercampur. Jalankan supabase/006_menu_per_lapak.sql sekali.</p> : <div className="mb-4" />}
 
-      <div className="mb-4 grid gap-3">
+      <div className="mb-5 grid gap-3 rounded-3xl border border-ink/5 bg-white/90 p-4 shadow-sm">
         <label className="block text-sm">
           Nama pelanggan
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Misalnya Mas Budi" className="mt-1 h-12 w-full rounded-lg border bg-white px-3" />
@@ -286,7 +286,7 @@ export default function KasirDashboard() {
         </button>
       </div>
 
-      <ul className="space-y-1.5">
+      <ul className="space-y-2">
         {visibleMenus.map((menu) => {
           const qty = cart[menu.id] || 0
           const left = leftOf(menu.id)
@@ -295,7 +295,7 @@ export default function KasirDashboard() {
           return (
             <li
               key={menu.id}
-              className={'flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2.5 transition ' + (qty > 0 ? 'ring-2 ring-primary/70' : 'border border-ink/5')}
+              className={'flex items-center gap-2 rounded-2xl border border-ink/5 bg-white px-3.5 py-3 shadow-sm transition ' + (qty > 0 ? 'ring-2 ring-primary/70 shadow-md' : '')}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
@@ -344,7 +344,7 @@ export default function KasirDashboard() {
         ) : null}
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/10 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(42,28,22,0.08)] backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/10 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-16px_36px_rgba(42,28,22,0.12)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-stone-500">{countLabel} · {current.short}</p>
