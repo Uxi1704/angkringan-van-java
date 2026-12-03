@@ -68,43 +68,45 @@ export default function RiwayatPage() {
       router.push('/login')
       return
     }
-    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+    const { data: profile } = await supabase.from('profiles').select('role, location_id').eq('id', user.id).single()
     if (!profile) {
       router.push('/login')
       return
     }
     setRole(profile.role || '')
+    if (profile.role === 'kasir' && !profile.location_id) {
+      setError('Akun kasir belum ditetapkan ke lapak. Hubungi Owner.')
+      setOrders([])
+      setLoading(false)
+      return
+    }
 
     const { start, end } = dayRange(selected)
 
     // Load recent orders and filter by date on the client.
     // This is safer for schema differences and avoids complex OR filters.
     const withItems = 'id, total, status, created_at, ordered_at, customer_name, note, kasir_name, location_id, locations(name), order_items(menu_name, quantity, price, subtotal)'
-    let result: { data: any[] | null; error: any } = await supabase
+    let orderQuery = supabase
       .from('orders')
       .select(withItems)
       .neq('status', 'cancelled')
+    if (profile.role === 'kasir') orderQuery = orderQuery.eq('location_id', profile.location_id)
+    let result: { data: any[] | null; error: any } = await orderQuery
       .order('created_at', { ascending: false })
       .limit(300)
 
     if (result.error && /kasir_name|note/i.test(result.error.message)) {
       const slimmer = 'id, total, status, created_at, ordered_at, customer_name, location_id, locations(name), order_items(menu_name, quantity, price, subtotal)'
-      result = await supabase
-        .from('orders')
-        .select(slimmer)
-        .neq('status', 'cancelled')
-        .order('created_at', { ascending: false })
-        .limit(300)
+      let fallbackQuery = supabase.from('orders').select(slimmer).neq('status', 'cancelled')
+      if (profile.role === 'kasir') fallbackQuery = fallbackQuery.eq('location_id', profile.location_id)
+      result = await fallbackQuery.order('created_at', { ascending: false }).limit(300)
     }
 
     if (result.error && /order_items|relationship/i.test(result.error.message)) {
       const plain = 'id, total, status, created_at, ordered_at, customer_name, location_id, locations(name)'
-      result = await supabase
-        .from('orders')
-        .select(plain)
-        .neq('status', 'cancelled')
-        .order('created_at', { ascending: false })
-        .limit(300)
+      let plainQuery = supabase.from('orders').select(plain).neq('status', 'cancelled')
+      if (profile.role === 'kasir') plainQuery = plainQuery.eq('location_id', profile.location_id)
+      result = await plainQuery.order('created_at', { ascending: false }).limit(300)
     }
 
     if (result.error) {

@@ -50,17 +50,19 @@ export default function KasirDashboard() {
       router.push('/login')
       return
     }
-    const named = await supabase.from('profiles').select('role, full_name').eq('id', user.id).single()
-    let profile = named.data as { role?: string; full_name?: string | null } | null
+    const named = await supabase.from('profiles').select('role, full_name, location_id').eq('id', user.id).single()
+    let profile = named.data as { role?: string; full_name?: string | null; location_id?: string | null } | null
     if (named.error && /full_name/i.test(named.error.message)) {
-      const plain = await supabase.from('profiles').select('role').eq('id', user.id).single()
+      const plain = await supabase.from('profiles').select('role, location_id').eq('id', user.id).single()
       profile = plain.data
     }
     setRole(profile?.role || '')
     const fromEmail = (user.email || '').split('@')[0]
     setCashierName((profile?.full_name || '').trim() || fromEmail || 'Kasir')
     const [{ data: locs }, menuResult, { data: stockData, error: stockError }] = await Promise.all([
-      supabase.from('locations').select('id, name').order('name'),
+      profile?.role === 'kasir'
+        ? supabase.from('locations').select('id, name').eq('id', profile.location_id || '').order('name')
+        : supabase.from('locations').select('id, name').order('name'),
       supabase.from('menus').select('id, name, price, unit, category, location_id').eq('is_active', true).order('name'),
       supabase.from('stocks').select('menu_id, location_id, quantity'),
     ])
@@ -80,9 +82,10 @@ export default function KasirDashboard() {
     }
     const nextLocs = sortLocations(locs || [])
     setLocations(nextLocs)
-    setLocationId((current) => current || nextLocs[0]?.id || '')
+    setLocationId(profile?.role === 'kasir' ? (profile.location_id || '') : (current || nextLocs[0]?.id || ''))
     setMenus(menuData || [])
     setStocks(stockData || [])
+    if (profile?.role === 'kasir' && !profile.location_id) setError('Akun kasir belum ditetapkan ke lapak. Hubungi Owner.')
     if (stockError) setError('Stok belum aktif. Jalankan supabase/002_operational.sql di SQL Editor Supabase.')
     setLoading(false)
   }
@@ -231,7 +234,14 @@ export default function KasirDashboard() {
         {role === 'owner' ? <Link href="/owner/dashboard" className="rounded-full bg-white px-3 py-2 font-medium text-primary shadow-sm">Pantau</Link> : null}
       </div>
 
-      <StallSwitch locations={locations} value={locationId} onChange={(id) => { setLocationId(id); setCart({}) }} />
+      {role === 'owner' ? (
+        <StallSwitch locations={locations} value={locationId} onChange={(id) => { setLocationId(id); setCart({}) }} />
+      ) : (
+        <div className="mb-4 rounded-2xl border border-primary/10 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Lapak tugas kamu</p>
+          <p className="mt-1 font-semibold text-primary">{current.brand} · {current.place}</p>
+        </div>
+      )}
       {!splitReady ? <p className="mb-4 mt-2 text-sm text-sogan">Menu dua angkringan masih tercampur. Jalankan supabase/006_menu_per_lapak.sql sekali.</p> : <div className="mb-4" />}
 
       <div className="mb-4 grid gap-3">

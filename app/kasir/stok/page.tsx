@@ -24,6 +24,7 @@ export default function StokPage() {
   const [saving, setSaving] = useState('')
   const [kind, setKind] = useState<'makanan' | 'minuman'>('makanan')
   const [splitReady, setSplitReady] = useState(true)
+  const [profileRole, setProfileRole] = useState('')
 
   useEffect(() => { load() }, [])
 
@@ -33,8 +34,13 @@ export default function StokPage() {
       router.push('/login')
       return
     }
+    const { data: profile } = await supabase.from('profiles').select('role, location_id').eq('id', user.id).single()
+    if (!profile) { router.push('/login'); return }
+    setProfileRole(profile.role || '')
     const [{ data: locs }, menuResult, { data: stockData, error: stockError }] = await Promise.all([
-      supabase.from('locations').select('id, name').order('name'),
+      profile.role === 'kasir'
+        ? supabase.from('locations').select('id, name').eq('id', profile.location_id || '').order('name')
+        : supabase.from('locations').select('id, name').order('name'),
       supabase.from('menus').select('id, name, unit, category, location_id').eq('is_active', true).order('name'),
       supabase.from('stocks').select('id, menu_id, location_id, quantity'),
     ])
@@ -54,9 +60,10 @@ export default function StokPage() {
     }
     const nextLocs = sortLocations(locs || [])
     setLocations(nextLocs)
-    setLocationId((current) => current || nextLocs[0]?.id || '')
+    setLocationId(profile.role === 'kasir' ? (profile.location_id || '') : (current || nextLocs[0]?.id || ''))
     setMenus(menuData || [])
     setStocks(stockData || [])
+    if (profile.role === 'kasir' && !profile.location_id) setError('Akun kasir belum ditetapkan ke lapak. Hubungi Owner.')
     if (stockError) setError('Tabel stok belum ada. Jalankan supabase/002_operational.sql di SQL Editor Supabase.')
     setLoading(false)
   }
@@ -105,7 +112,14 @@ export default function StokPage() {
         </div>
         <button onClick={() => router.push('/kasir/dashboard')} className="text-sm text-primary">← Kasir</button>
       </div>
-      <StallSwitch locations={locations} value={locationId} onChange={(id) => { setLocationId(id); setDrafts({}) }} />
+      {profileRole === 'owner' ? (
+        <StallSwitch locations={locations} value={locationId} onChange={(id) => { setLocationId(id); setDrafts({}) }} />
+      ) : (
+        <div className="mb-3 rounded-2xl border border-primary/10 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Lapak tugas kamu</p>
+          <p className="mt-1 font-semibold text-primary">{stallBrand(locations.find((item) => item.id === locationId)?.name).brand}</p>
+        </div>
+      )}
       <p className="mb-3 mt-3 text-sm text-stone-600">Ketik jumlah yang tersisa di lapak ini, lalu simpan.</p>
       {!splitReady ? <p className="mb-3 text-sm text-sogan">Menu masih tercampur. Jalankan supabase/006_menu_per_lapak.sql sekali.</p> : null}
       <div className="mb-3 flex rounded-xl bg-white/80 p-1 shadow-sm">

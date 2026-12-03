@@ -46,6 +46,9 @@ export default function OwnerDashboard() {
   const [stall, setStall] = useState<'all' | string>('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [exportPeriod, setExportPeriod] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('daily')
+  const [exportDate, setExportDate] = useState(dayKeyJakarta(new Date().toISOString()))
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => { load() }, [])
 
@@ -98,6 +101,68 @@ export default function OwnerDashboard() {
     setLocations(sortLocations(locRes.data || []))
     setOrders(normalized as Order[])
     setLoading(false)
+  }
+
+  async function downloadCsv() {
+    setError('')
+    setExporting(true)
+    const selected = new Date(`${exportDate}T12:00:00+07:00`)
+    let startKey = exportDate
+    if (exportPeriod === 'weekly') {
+      const day = selected.getUTCDay()
+      const mondayOffset = (day + 6) % 7
+      selected.setUTCDate(selected.getUTCDate() - mondayOffset)
+      startKey = selected.toISOString().slice(0, 10)
+    } else if (exportPeriod === 'monthly') {
+      startKey = `${exportDate.slice(0, 7)}-01`
+    } else if (exportPeriod === 'yearly') {
+      startKey = `${exportDate.slice(0, 4)}-01-01`
+    }
+    const start = new Date(`${startKey}T00:00:00+07:00`)
+    let end = new Date(start)
+    if (exportPeriod === 'daily') end.setUTCDate(end.getUTCDate() + 1)
+    if (exportPeriod === 'weekly') end.setUTCDate(end.getUTCDate() + 7)
+    if (exportPeriod === 'monthly') end = new Date(new Date(start).setUTCMonth(start.getUTCMonth() + 1))
+    if (exportPeriod === 'yearly') end = new Date(new Date(start).setUTCFullYear(start.getUTCFullYear() + 1))
+    const startIso = start.toISOString()
+    const endIso = end.toISOString()
+    const orFilter = `and(ordered_at.gte.${startIso},ordered_at.lt.${endIso}),and(ordered_at.is.null,created_at.gte.${startIso},created_at.lt.${endIso})`
+    let query = supabase.from('orders')
+      .select('id,total,status,created_at,ordered_at,customer_name,note,kasir_name,location_id,locations(name),order_items(menu_name,quantity,price,subtotal)')
+      .or(orFilter)
+      .order('created_at', { ascending: true })
+    if (stall !== 'all') query = query.eq('location_id', stall)
+    const { data, error: queryError } = await query
+    if (queryError) {
+      setError(`Gagal mengunduh laporan: ${queryError.message}`)
+      setExporting(false)
+      return
+    }
+    const quote = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+    const header = ['ID Pesanan','Tanggal WIB','Lapak','Pelanggan','Kasir','Status','Menu','Jumlah','Harga','Subtotal Item','Total Pesanan','Catatan']
+    const rows: string[][] = []
+    for (const raw of (data || []) as any[]) {
+      const order = { ...raw, locations: Array.isArray(raw.locations) ? raw.locations[0] : raw.locations }
+      const when = order.ordered_at || order.created_at
+      const brand = stallBrand(order.locations?.name || '').brand
+      const items = Array.isArray(order.order_items) && order.order_items.length ? order.order_items : [null]
+      for (const item of items) rows.push([
+        order.id, formatWib(when), brand, order.customer_name || '', order.kasir_name || '',
+        order.status || '', item?.menu_name || '', item?.quantity ?? '', item?.price ?? '',
+        item?.subtotal ?? '', order.total, order.note || '',
+      ].map(quote))
+    }
+    const csv = '\uFEFF' + [header.map(quote).join(','), ...rows.map((row) => row.join(','))].join('\r\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `laporan-angkringan-${exportPeriod}-${startKey}-${stall === 'all' ? 'semua-lapak' : 'lapak'} .csv`.replace(' .csv','.csv')
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+    setExporting(false)
   }
 
   const nowKey = dayKeyJakarta(new Date().toISOString())
@@ -186,6 +251,30 @@ export default function OwnerDashboard() {
       <Link href="/riwayat" className="mb-4 flex h-12 items-center justify-center rounded-2xl bg-white text-sm font-semibold text-primary shadow-sm">
         Riwayat pesanan
       </Link>
+      <section className="mb-4 rounded-2xl border border-primary/10 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Unduh data</p>
+            <h2 className="text-lg font-semibold">Laporan CSV</h2>
+          </div>
+          <span className="rounded-full bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">{stall === 'all' ? 'Semua lapak' : stallBrand(locations.find((item) => item.id === stall)?.name || '').short}</span>
+        </div>
+        <div className="mb-3 grid grid-cols-4 gap-1 rounded-xl bg-paper p-1">
+          {([{id:'daily',label:'Harian'},{id:'weekly',label:'Mingguan'},{id:'monthly',label:'Bulanan'},{id:'yearly',label:'Tahunan'}] as const).map((item) => (
+            <button key={item.id} type="button" onClick={() => setExportPeriod(item.id)} className={'rounded-lg py-2 text-[11px] font-semibold ' + (exportPeriod === item.id ? 'bg-primary text-white shadow-sm' : 'text-stone-600')}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <label className="mb-3 block text-sm">
+          {exportPeriod === 'yearly' ? 'Pilih tanggal dalam tahun laporan' : exportPeriod === 'monthly' ? 'Pilih tanggal dalam bulan laporan' : exportPeriod === 'weekly' ? 'Pilih tanggal dalam minggu laporan' : 'Tanggal laporan'}
+          <input type="date" value={exportDate} onChange={(e) => setExportDate(e.target.value || dayKeyJakarta(new Date().toISOString()))} className="mt-1 h-11 w-full" />
+        </label>
+        <button type="button" onClick={downloadCsv} disabled={exporting} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-white shadow-sm disabled:opacity-50">
+          {exporting ? 'Menyiapkan CSV...' : 'Unduh laporan CSV'}
+        </button>
+        <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Mengikuti filter lapak di atas. Periode mingguan dimulai Senin dan menggunakan zona waktu WIB.</p>
+      </section>
       <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="text-lg font-semibold">Laporan {range === '30d' ? '30 hari' : 'periode ini'}</h2>
         {days.length === 0 ? <p className="mt-2 text-sm text-stone-500">Belum ada penjualan.</p> : (
