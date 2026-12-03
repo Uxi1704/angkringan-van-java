@@ -74,14 +74,15 @@ export default function TimPage() {
     setError('')
     setNotice('')
     setPending('create')
-    const { error: rpcError } = await supabase.rpc('create_kasir', {
+    if (!newLocationId) { setError('Pilih lapak untuk kasir baru.'); setPending(''); return }
+    const { data: createdUser, error: rpcError } = await supabase.rpc('create_kasir', {
       p_email: email.trim(),
       p_password: password,
       p_full_name: name.trim(),
     })
-    if (!rpcError && data) {
+    if (!rpcError && createdUser) {
       const { error: assignError } = await supabase.rpc('assign_kasir_location', {
-        p_user_id: data,
+        p_user_id: createdUser,
         p_location_id: newLocationId,
       })
       if (assignError) {
@@ -178,6 +179,12 @@ export default function TimPage() {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama kasir" className="h-12 w-full rounded-lg border px-3" required />
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email untuk masuk" className="h-12 w-full rounded-lg border px-3" required />
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password, minimal 6 karakter" minLength={6} autoComplete="new-password" className="h-12 w-full rounded-lg border px-3" required />
+        <label className="block text-sm font-medium">Tempat tugas kasir
+          <select value={newLocationId} onChange={(e) => setNewLocationId(e.target.value)} className="mt-1 h-12 w-full rounded-lg border px-3" required>
+            <option value="" disabled>Pilih lapak</option>
+            {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+          </select>
+        </label>
         <button type="submit" disabled={pending === 'create'} className="h-12 w-full rounded-lg bg-primary font-medium text-white disabled:opacity-50">
           {pending === 'create' ? 'Menyimpan...' : 'Buat akun'}
         </button>
