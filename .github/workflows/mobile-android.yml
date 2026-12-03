@@ -1,0 +1,102 @@
+name: Angkringan Nusantara Android Build
+
+concurrency:
+  group: angkringan-android-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - feature/mobile-app-store-dashboard
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "analysis_options.yaml"
+      - ".github/workflows/mobile-android.yml"
+      - "README-MOBILE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-qa:
+    name: Android QA APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --org id.angkringvanjava .
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Generate app launcher icon and display name
+        run: |
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install --quiet cairosvg
+          .ci-venv/bin/python - <<'PY'
+          import cairosvg
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          cairosvg.svg2png(
+              url='assets/branding/angkringan-nusantara.svg',
+              write_to='assets/branding/app-icon.png',
+              output_width=1024,
+              output_height=1024,
+          )
+
+          android_ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', android_ns)
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          manifest_tree = ET.parse(manifest)
+          application = manifest_tree.getroot().find('application')
+          if application is None:
+              raise RuntimeError('Android application element not found')
+          application.set('{' + android_ns + '}label', 'Angkringan Nusantara')
+          manifest_tree.write(manifest, encoding='utf-8', xml_declaration=True)
+          PY
+          dart run flutter_launcher_icons
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Validate QA credentials
+        env:
+          SUPABASE_QA_URL: ${{ secrets.SUPABASE_QA_URL }}
+          SUPABASE_QA_ANON_KEY: ${{ secrets.SUPABASE_QA_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_QA_URL" || (echo "Missing SUPABASE_QA_URL repository secret" && exit 1)
+          test -n "$SUPABASE_QA_ANON_KEY" || (echo "Missing SUPABASE_QA_ANON_KEY repository secret" && exit 1)
+
+      - name: Build Android debug APK (QA only)
+        env:
+          SUPABASE_QA_URL: ${{ secrets.SUPABASE_QA_URL }}
+          SUPABASE_QA_ANON_KEY: ${{ secrets.SUPABASE_QA_ANON_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_QA_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_QA_ANON_KEY"
+
+      - name: Upload Android QA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: angkringan-nusantara-android-qa
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -24,6 +24,7 @@ export default function StokPage() {
   const [saving, setSaving] = useState('')
   const [kind, setKind] = useState<'makanan' | 'minuman'>('makanan')
   const [splitReady, setSplitReady] = useState(true)
+  const [profileRole, setProfileRole] = useState('')
 
   useEffect(() => { load() }, [])
 
@@ -33,8 +34,13 @@ export default function StokPage() {
       router.push('/login')
       return
     }
+    const { data: profile } = await supabase.from('profiles').select('role, location_id').eq('id', user.id).single()
+    if (!profile) { router.push('/login'); return }
+    setProfileRole(profile.role || '')
     const [{ data: locs }, menuResult, { data: stockData, error: stockError }] = await Promise.all([
-      supabase.from('locations').select('id, name').order('name'),
+      profile.role === 'kasir'
+        ? supabase.from('locations').select('id, name').eq('id', profile.location_id || '').order('name')
+        : supabase.from('locations').select('id, name').order('name'),
       supabase.from('menus').select('id, name, unit, category, location_id').eq('is_active', true).order('name'),
       supabase.from('stocks').select('id, menu_id, location_id, quantity'),
     ])
@@ -54,9 +60,10 @@ export default function StokPage() {
     }
     const nextLocs = sortLocations(locs || [])
     setLocations(nextLocs)
-    setLocationId((current) => current || nextLocs[0]?.id || '')
+    setLocationId((previous) => profile.role === 'kasir' ? (profile.location_id || '') : (previous || nextLocs[0]?.id || ''))
     setMenus(menuData || [])
     setStocks(stockData || [])
+    if (profile.role === 'kasir' && !profile.location_id) setError('Akun kasir belum ditetapkan ke lapak. Hubungi Owner.')
     if (stockError) setError('Tabel stok belum ada. Jalankan supabase/002_operational.sql di SQL Editor Supabase.')
     setLoading(false)
   }
@@ -97,18 +104,25 @@ export default function StokPage() {
   if (loading) return <div className="p-6">Memuat...</div>
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-5">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="mx-auto max-w-xl px-4 py-5 pb-10">
+      <div className="mb-5 flex items-center justify-between rounded-3xl border border-white/70 bg-white/90 p-4 shadow-sm">
         <div>
-          <p className="text-xs font-medium text-sogan">Stok per angkringan</p>
-          <h1 className="text-2xl font-bold">{stallBrand(locations.find((item) => item.id === locationId)?.name).short}</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-sogan">Inventory control</p>
+          <h1 className="text-2xl font-bold tracking-tight">{stallBrand(locations.find((item) => item.id === locationId)?.name).short}</h1>
         </div>
         <button onClick={() => router.push('/kasir/dashboard')} className="text-sm text-primary">← Kasir</button>
       </div>
-      <StallSwitch locations={locations} value={locationId} onChange={(id) => { setLocationId(id); setDrafts({}) }} />
-      <p className="mb-3 mt-3 text-sm text-stone-600">Ketik jumlah yang tersisa di lapak ini, lalu simpan.</p>
+      {profileRole === 'owner' ? (
+        <StallSwitch locations={locations} value={locationId} onChange={(id) => { setLocationId(id); setDrafts({}) }} />
+      ) : (
+        <div className="mb-3 rounded-2xl border border-primary/10 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Lapak tugas kamu</p>
+          <p className="mt-1 font-semibold text-primary">{stallBrand(locations.find((item) => item.id === locationId)?.name).brand}</p>
+        </div>
+      )}
+      <p className="mb-4 rounded-2xl bg-white/70 px-4 py-3 text-sm leading-relaxed text-stone-600">Masukkan jumlah stok siap jual yang tersedia di lapak ini. Perubahan akan tercatat otomatis.</p>
       {!splitReady ? <p className="mb-3 text-sm text-sogan">Menu masih tercampur. Jalankan supabase/006_menu_per_lapak.sql sekali.</p> : null}
-      <div className="mb-3 flex rounded-xl bg-white/80 p-1 shadow-sm">
+      <div className="mb-4 flex rounded-2xl border border-ink/5 bg-white/80 p-1 shadow-sm">
         <button
           type="button"
           onClick={() => setKind('makanan')}
@@ -126,13 +140,13 @@ export default function StokPage() {
       </div>
       {notice ? <p className="mb-3 rounded-lg bg-white/90 px-3 py-2 text-sm text-primary">{notice}</p> : null}
       {error ? <p className="mb-3 rounded-lg bg-white/90 px-3 py-2 text-sm text-sogan">{error}</p> : null}
-      <ul className="space-y-1.5">
-        {menus.filter((menu) => menuKind(menu.category) === kind && (!splitReady || menu.location_id === locationId)).map((menu) => {
+      <ul className="space-y-2">
+        {menus.filter((menu) => menuKind(menu.category) === kind && (!splitReady || menu.location_id === null || menu.location_id === locationId)).map((menu) => {
           const qty = stocks.find((row) => row.menu_id === menu.id && row.location_id === locationId)?.quantity ?? 0
           const unit = menuUnit(menu.unit)
           const low = qty > 0 && qty <= 5
           return (
-            <li key={menu.id} className="rounded-xl border border-ink/5 bg-white/95 px-3 py-2.5">
+            <li key={menu.id} className="rounded-2xl border border-ink/5 bg-white px-3.5 py-3 shadow-sm">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate font-semibold leading-tight">{menu.name}</p>
                 <span className={'text-xs ' + (qty <= 0 ? 'text-sogan' : low ? 'text-sogan' : 'text-stone-500')}>

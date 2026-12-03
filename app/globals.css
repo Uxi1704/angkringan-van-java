@@ -66,3 +66,14 @@ li.rounded-2xl.bg-white {
   }
   h1, h2 { font-family: ui-sans-serif, system-ui, sans-serif; }
 }
+
+/* Mobile-first polish for cashier and owner workspaces */
+button, a { touch-action: manipulation; }
+button:focus-visible, a:focus-visible {
+  outline: 3px solid rgba(196, 165, 116, 0.7);
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  h1 { line-height: 1.08; }
+  input, textarea, select { min-height: 44px; }
+}

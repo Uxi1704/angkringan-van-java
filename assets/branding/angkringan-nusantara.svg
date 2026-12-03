@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0A8"/><stop offset=".48" stop-color="#D6A94F"/><stop offset="1" stop-color="#8E5A1F"/></linearGradient>
+ <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6B2630"/><stop offset="1" stop-color="#35151D"/></linearGradient>
+ <pattern id="batik" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M17 2C27 10 27 24 17 32 7 24 7 10 17 2Z" fill="none" stroke="#B47A36" stroke-width="1.4" opacity=".25"/><circle cx="17" cy="17" r="3" fill="#D6A94F" opacity=".25"/></pattern>
+</defs>
+<rect width="512" height="512" rx="82" fill="#35151D"/>
+<rect x="14" y="14" width="484" height="484" rx="70" fill="url(#wood)" stroke="url(#gold)" stroke-width="9"/>
+<rect x="30" y="30" width="452" height="452" rx="58" fill="url(#batik)" stroke="#B77A35" stroke-width="2"/>
+<path d="M72 160Q110 60 256 52Q402 60 440 160" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+<!-- stylized wayang head and crown -->
+<path d="M154 205Q124 168 143 123Q157 88 197 79Q218 52 251 76Q287 69 309 100Q338 126 320 162L298 190Q279 205 264 225L231 246 185 232Z" fill="url(#gold)" stroke="#5B321E" stroke-width="7" stroke-linejoin="round"/>
+<path d="M147 126Q178 110 185 82Q209 105 232 82Q247 113 275 96Q286 125 315 119L306 151Q275 135 255 158Q224 131 197 158Q173 140 151 157Z" fill="#7A352A" stroke="#E8C16D" stroke-width="5"/>
+<path d="M267 159Q300 151 321 174Q306 183 298 201Q281 210 260 199L246 186Z" fill="#F1D28A" stroke="#5B321E" stroke-width="5"/>
+<path d="M281 177Q294 171 305 177M294 193Q305 197 312 190" fill="none" stroke="#44201D" stroke-width="5" stroke-linecap="round"/>
+<path d="M167 208Q194 226 229 216Q252 208 268 218" fill="none" stroke="#F6D98E" stroke-width="8" stroke-linecap="round"/>
+<!-- cart awning -->
+<path d="M93 275L155 230Q252 211 352 230L418 275Z" fill="url(#gold)" stroke="#5A2A20" stroke-width="8" stroke-linejoin="round"/>
+<path d="M113 271L160 242Q256 226 349 242L397 271Z" fill="#F1D28A" stroke="#8B5A27" stroke-width="3"/>
+<path d="M129 265L160 244M178 258L188 237M229 254L229 231M280 254L276 231M332 258L319 238M374 266L348 243" stroke="#9C642A" stroke-width="4"/>
+<!-- cart body -->
+<path d="M118 278H394V386H118Z" fill="#4A211F" stroke="url(#gold)" stroke-width="8"/>
+<path d="M132 292H380V364H132Z" fill="#291719" stroke="#B77A35" stroke-width="3"/>
+<path d="M147 306H365V316H147Z" fill="#D9AD5C"/>
+<!-- kettle and cups -->
+<path d="M164 337Q164 315 188 315Q212 315 212 337L205 348H171Z" fill="#D6A94F" stroke="#F5D98C" stroke-width="4"/>
+<path d="M174 313Q187 297 201 313M163 326L151 319M212 326L222 319" fill="none" stroke="#F5D98C" stroke-width="4" stroke-linecap="round"/>
+<path d="M238 326H261L258 348H241Z M270 326H293L290 348H273Z" fill="#F0D18B" stroke="#9C642A" stroke-width="3"/>
+<path d="M248 319Q255 307 250 297M282 319Q290 307 285 297" fill="none" stroke="#F2D18A" stroke-width="4" stroke-linecap="round"/>
+<!-- sate skewers and rice parcels -->
+<path d="M319 318L327 290M333 318L341 287M347 318L355 294" stroke="#E9C16E" stroke-width="4" stroke-linecap="round"/>
+<path d="M313 319Q321 308 329 319Q337 307 345 319Q353 307 361 319" fill="none" stroke="#C77B35" stroke-width="7" stroke-linecap="round"/>
+<path d="M365 347L379 325L393 347Z M340 347L354 325L368 347Z" fill="#EED28F" stroke="#9C642A" stroke-width="3"/>
+<!-- wheel -->
+<circle cx="336" cy="398" r="46" fill="#32191A" stroke="url(#gold)" stroke-width="9"/>
+<circle cx="336" cy="398" r="12" fill="#D6A94F" stroke="#F6D98C" stroke-width="4"/>
+<g stroke="#D6A94F" stroke-width="6"><path d="M336 354V442M292 398H380M305 367L367 429M367 367L305 429"/></g>
+<!-- lantern -->
+<path d="M418 282V302M401 304H435L430 319H406Z M404 319H432V365H404Z M400 365H436L430 377H406Z" fill="#D6A94F" stroke="#F5D98C" stroke-width="4"/>
+<path d="M418 326Q408 341 418 354Q428 341 418 326Z" fill="#FFF0A8"/>
+<!-- ornamental base -->
+<path d="M94 432Q132 397 170 432Q210 470 256 431Q302 470 342 432Q380 397 418 432" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+<path d="M256 443Q233 421 219 446Q238 454 256 478Q274 454 293 446Q279 421 256 443Z" fill="url(#gold)" stroke="#6A3C22" stroke-width="4"/>
+</svg>
