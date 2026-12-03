@@ -176,6 +176,7 @@ export default function OwnerDashboard() {
   )
 
   const omzet = filtered.reduce((sum, order) => sum + order.total, 0)
+  const rataRata = filtered.length ? Math.round(omzet / filtered.length) : 0
   const byDay = new Map<string, { nota: number; omzet: number }>()
   for (const order of filtered) {
     const key = dayKeyJakarta(order.ordered_at || order.created_at)
@@ -185,35 +186,37 @@ export default function OwnerDashboard() {
     byDay.set(key, row)
   }
   const days = Array.from(byDay.entries()).sort((a, b) => b[0].localeCompare(a[0]))
+  const maxDailyOmzet = Math.max(1, ...days.map(([, row]) => row.omzet))
 
   if (loading) return <div className="p-6">Memuat...</div>
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-5">
-      <div className="mb-4 flex items-center gap-3">
+    <div className="mx-auto max-w-xl px-4 py-5 pb-10">
+      <div className="mb-5 flex items-center gap-3 rounded-3xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur">
         <div className="flex -space-x-3">
-          <img src="/logo-vanjava65.jpg" alt="VANJAVA65" className="h-14 w-14 rounded-full object-cover ring-2 ring-paper" />
+          <img src="/logo-vanjava65.jpg" alt="VANJAVA65" className="h-12 w-12 rounded-full object-cover ring-2 ring-paper shadow-sm" />
           <img src="/logo-arjuna85.jpg" alt="ARJUNA85" className="h-14 w-14 rounded-full object-cover ring-2 ring-paper" />
         </div>
         <div>
-          <p className="text-xs font-medium text-sogan">Pemilik</p>
-          <h1 className="text-2xl leading-tight">Pantauan dua angkringan</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sogan">OWNER DASHBOARD</p>
+          <h1 className="text-2xl leading-tight">Pantauan angkringan</h1>
+          <p className="mt-0.5 text-xs text-stone-500">Ringkasan operasional VANJAVA65 & ARJUNA85</p>
         </div>
       </div>
-      <div className="mb-4 grid grid-cols-2 gap-2 text-sm">
-        <Link href="/owner/menu" className="rounded-2xl bg-primary p-4 font-semibold text-white shadow-sm">Menu lapak</Link>
-        <Link href="/kasir/stok" className="rounded-2xl bg-white p-4 font-semibold shadow-sm">Stok</Link>
+      <div className="mb-5 grid grid-cols-2 gap-2.5 text-sm">
+        <Link href="/owner/menu" className="flex min-h-[74px] items-center gap-3 rounded-2xl bg-primary p-4 font-semibold text-white shadow-[0_12px_28px_rgba(30,61,92,0.18)]">Menu lapak</Link>
+        <Link href="/kasir/stok" className="flex min-h-[74px] items-center gap-3 rounded-2xl border border-ink/5 bg-white p-4 font-semibold shadow-sm">Stok</Link>
         <Link href="/kasir/dashboard" className="rounded-2xl bg-white p-4 font-semibold shadow-sm">Kasir</Link>
         <Link href="/owner/tim" className="rounded-2xl bg-white p-4 font-semibold shadow-sm">Akun kasir</Link>
       </div>
-      <div className="mb-2 flex gap-2 overflow-x-auto">
+      <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
         {ranges.map((item) => (
           <button key={item.id} type="button" onClick={() => setRange(item.id)} className={'h-10 shrink-0 rounded-full px-4 text-sm ' + (range === item.id ? 'bg-primary text-white' : 'bg-white')}>
             {item.label}
           </button>
         ))}
       </div>
-      <div className="mb-4 flex gap-2 overflow-x-auto">
+      <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
         <button type="button" onClick={() => setStall('all')} className={'h-10 shrink-0 rounded-full px-4 text-sm ' + (stall === 'all' ? 'bg-ink text-white' : 'bg-white')}>Semua</button>
         {locations.map((location) => (
           <button key={location.id} type="button" onClick={() => setStall(location.id)} className={'h-10 shrink-0 rounded-full px-4 text-sm ' + (stall === location.id ? 'bg-ink text-white' : 'bg-white')}>
@@ -222,19 +225,36 @@ export default function OwnerDashboard() {
         ))}
       </div>
       {error ? <p className="mb-3 text-sm text-sogan">{error}</p> : null}
-      <section className="mb-4 rounded-2xl bg-primary p-5 text-white shadow-sm">
-        <p className="text-sm text-white/75">Omzet</p>
-        <p className="text-4xl font-semibold">{rupiah(omzet)}</p>
-        <p className="mt-2 text-sm text-white/80">{filtered.length} nota</p>
+      <section className="mb-5 grid grid-cols-2 gap-3">
+        <div className="col-span-2 overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[#244d70] to-[#162f48] p-5 text-white shadow-[0_18px_38px_rgba(30,61,92,0.2)]">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/65">Total omzet · {ranges.find((item) => item.id === range)?.label}</p>
+              <p className="mt-2 text-3xl font-bold tracking-tight">{rupiah(omzet)}</p>
+              <p className="mt-2 text-xs text-white/70">{stall === 'all' ? 'Gabungan dua lapak' : stallBrand(locations.find((item) => item.id === stall)?.name || '').brand}</p>
+            </div>
+            <span className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-2xl">↗</span>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-ink/5 bg-white p-4 shadow-sm">
+          <p className="text-xs font-medium text-stone-500">Transaksi</p>
+          <p className="mt-1 text-2xl font-bold text-ink">{filtered.length}</p>
+          <p className="mt-1 text-[11px] text-stone-400">Nota selesai</p>
+        </div>
+        <div className="rounded-2xl border border-ink/5 bg-white p-4 shadow-sm">
+          <p className="text-xs font-medium text-stone-500">Rata-rata nota</p>
+          <p className="mt-1 text-xl font-bold text-ink">{rupiah(rataRata)}</p>
+          <p className="mt-1 text-[11px] text-stone-400">Per transaksi</p>
+        </div>
       </section>
-      <section className="mb-4 grid gap-2">
+      <section className="mb-5 grid gap-2.5">
         {locations.map((location) => {
           const brand = stallBrand(location.name)
           const rows = ranged.filter((order) => order.location_id === location.id)
           const sum = rows.reduce((total, order) => total + order.total, 0)
           const active = stall === location.id
           return (
-            <button key={location.id} type="button" onClick={() => setStall(location.id)} className={'flex items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ' + (active ? 'ring-2 ring-primary' : '')}>
+            <button key={location.id} type="button" onClick={() => setStall(location.id)} className={'flex items-center gap-3 rounded-2xl border border-ink/5 bg-white p-3.5 text-left shadow-sm transition ' + (active ? 'ring-2 ring-primary shadow-md' : '')}>
               <img src={brand.logo} alt={brand.short} className="h-14 w-14 rounded-full object-cover" />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{brand.brand}</span>
@@ -248,7 +268,7 @@ export default function OwnerDashboard() {
           )
         })}
       </section>
-      <Link href="/riwayat" className="mb-4 flex h-12 items-center justify-center rounded-2xl bg-white text-sm font-semibold text-primary shadow-sm">
+      <Link href="/riwayat" className="mb-5 flex h-12 items-center justify-center rounded-2xl border border-primary/10 bg-white text-sm font-semibold text-primary shadow-sm transition active:scale-[0.99]">
         Riwayat pesanan
       </Link>
       <section className="mb-4 rounded-2xl border border-primary/10 bg-white p-4 shadow-sm">
@@ -275,21 +295,26 @@ export default function OwnerDashboard() {
         </button>
         <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Mengikuti filter lapak di atas. Periode mingguan dimulai Senin dan menggunakan zona waktu WIB.</p>
       </section>
-      <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+      <section className="mb-5 rounded-3xl border border-ink/5 bg-white p-4 shadow-sm">
         <h2 className="text-lg font-semibold">Laporan {range === '30d' ? '30 hari' : 'periode ini'}</h2>
         {days.length === 0 ? <p className="mt-2 text-sm text-stone-500">Belum ada penjualan.</p> : (
           <ul className="mt-3 space-y-2 text-sm">
             {days.map(([key, row]) => (
-              <li key={key} className="flex justify-between gap-3">
-                <span>{dayLabel(key)}</span>
-                <span className="text-stone-500">{row.nota} nota</span>
-                <span className="font-medium">{rupiah(row.omzet)}</span>
+              <li key={key} className="rounded-xl bg-paper/70 px-3 py-2.5">
+                <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-medium">{dayLabel(key)}</span>
+                  <span className="text-xs text-stone-500">{row.nota} nota</span>
+                  <span className="font-semibold">{rupiah(row.omzet)}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-stone-200/70">
+                  <div className="h-full rounded-full bg-gradient-to-r from-primary to-[#c4a574]" style={{ width: `${Math.max(4, row.omzet / maxDailyOmzet * 100)}%` }} />
+                </div>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <section className="rounded-xl bg-white p-4">
+      <section className="rounded-3xl border border-ink/5 bg-white p-4 shadow-sm">
         <h2 className="mb-2 text-lg font-semibold">Nota</h2>
         {filtered.length === 0 ? <p className="text-sm text-stone-500">Belum ada penjualan.</p> : (
           <ul className="space-y-3 text-sm">
